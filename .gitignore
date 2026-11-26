@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Secrets: set these as environment variables on Render instead
+.env
+.env.*
+!.env.example
+
+# Images uploaded through the admin panel (stored on the server, not in git)
+uploads/
+
+# Logs and OS files
+npm-debug.log*
+*.log
+.DS_Store
