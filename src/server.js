@@ -19,8 +19,14 @@ import { errorHandler, notFound } from './middleware/errorHandler.js';
 
 // Render (and most hosts) give the port in PORT.
 const PORT = process.env.PORT || process.env.API_PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/voltshark';
 const isProd = process.env.NODE_ENV === 'production';
+const MONGO_URI = process.env.MONGO_URI || (isProd ? '' : 'mongodb://127.0.0.1:27017/voltshark');
+
+// Fail fast with a readable reason instead of a vague database timeout.
+if (!MONGO_URI) {
+  console.error('MONGO_URI is not set. Add your MongoDB Atlas connection string as a secret/environment variable and redeploy.');
+  process.exit(1);
+}
 const origins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((o) => o.trim());
 
 const app = express();
@@ -72,8 +78,14 @@ app.use(errorHandler);
 connectDB(MONGO_URI)
   .then(seedBikes)
   .then(ensureAdmin)
-  .then(() => app.listen(PORT, () => console.log(`Voltshark API listening on http://localhost:${PORT}`)))
+  // 0.0.0.0 so the host's proxy (Fly, Render) can reach the app.
+  .then(() => app.listen(PORT, '0.0.0.0', () => console.log(`Voltshark API listening on port ${PORT}`)))
   .catch((err) => {
-    console.error('Could not connect to MongoDB:', err.message);
+    console.error('Startup failed:', err.message);
+    if (/querySrv|ENOTFOUND|Server selection timed out|ECONNREFUSED|IP.*whitelist/i.test(err.message)) {
+      console.error('Could not reach MongoDB. Check MONGO_URI, and that Atlas > Network Access allows 0.0.0.0/0 (cloud hosts change IPs).');
+    } else if (/auth|bad auth|Authentication failed/i.test(err.message)) {
+      console.error('MongoDB rejected the username or password in MONGO_URI. Special characters in the password must be URL-encoded.');
+    }
     process.exit(1);
   });
