@@ -9,6 +9,10 @@ const colorSchema = new mongoose.Schema(
   {
     name: { type: String, required: [true, 'Name the colour'], trim: true, maxlength: 40 },
     hex: { type: String, trim: true, match: [/^#[0-9a-f]{6}$/i, 'Use a hex colour like #1f9d55'], default: '#111111' },
+    // Optional second colour (pinstripes, seat), shown as a split swatch.
+    accent: { type: String, trim: true, match: [/^$|^#[0-9a-f]{6}$/i, 'Use a hex colour like #d4a640'], default: '' },
+    // Optional photo of the bike in this colour; picking the swatch on the site shows it.
+    image: { type: String, trim: true, maxlength: 300, default: '' },
   },
   { _id: false }
 );

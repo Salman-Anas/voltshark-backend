@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "start": "node --env-file-if-exists=.env src/server.js",
-    "set-admin": "node --env-file-if-exists=.env src/scripts/setAdmin.js"
+    "set-admin": "node --env-file-if-exists=.env src/scripts/setAdmin.js",
+    "add-new-bikes": "node --env-file-if-exists=.env src/scripts/addNewBikes.js"
   },
   "engines": {
     "node": ">=22.9"

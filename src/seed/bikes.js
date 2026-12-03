@@ -120,10 +120,67 @@ export const SEED_BIKES = [
       ],
     },
   },
+  {
+    slug: 'vs-3-0',
+    name: 'VS 3.0',
+    order: 4,
+    tagline: 'Classic street styling with a pinstriped tank, in six colour schemes from black and gold to racing green.',
+    description:
+      'The VS 3.0 keeps the classic street-bike shape: a pinstriped teardrop tank, a long flat seat, a full rear carrier and spoked wheels with a front disc brake. Pick from six colour schemes, from black with gold or silver stripes to matte grey, racing green and maroon.',
+    topSpeed: 70,
+    mileage: 100,
+    chargeTime: 5,
+    battery: '',
+    motor: '',
+    price: 0,
+    colors: [
+      { name: 'Black and gold', hex: '#141414', accent: '#d4a640', image: '/images/vs3/black-gold.webp' },
+      { name: 'Black and silver', hex: '#141414', accent: '#c9ccd1', image: '/images/vs3/black-silver.webp' },
+      { name: 'Matte grey', hex: '#8a8d8f', accent: '#1a1a1a', image: '/images/vs3/matte-grey.webp' },
+      { name: 'Racing green', hex: '#0e4a2b', accent: '#d4a640', image: '/images/vs3/green.webp' },
+      { name: 'Green with tan seat', hex: '#0e4a2b', accent: '#8a5a3b', image: '/images/vs3/green-tan.webp' },
+      { name: 'Maroon', hex: '#7a1418', accent: '#d4a640', image: '/images/vs3/maroon.webp' },
+    ],
+    inStock: { qty: 0, price: 0 },
+    production: { qty: 0, price: 0, edd: null },
+    advanceBooking: { enabled: false, price: 0, percent: 0, condition: '' },
+    images: [
+      { url: '/images/vs3/black-gold.webp', kind: 'photo', title: 'Black and gold', body: 'Gloss black paint with hand-style gold pinstripes on the tank and side panel. The classic choice.' },
+      { url: '/images/vs3/green.webp', kind: 'photo', title: 'Racing green', body: 'Deep green with gold pinstripes, for a bike that looks like it came out of a 1980s showroom.' },
+      { url: '/images/vs3/maroon.webp', kind: 'photo', title: 'Maroon', body: 'A rich maroon with gold striping that stands out in any parking lot.' },
+      { url: '/images/vs3/black-silver.webp', kind: 'photo', title: '', body: '' },
+      { url: '/images/vs3/matte-grey.webp', kind: 'photo', title: '', body: '' },
+      { url: '/images/vs3/green-tan.webp', kind: 'photo', title: '', body: '' },
+    ],
+    anatomy: {
+      image: '/images/vs3/black-gold.webp',
+      hotspots: [
+        { x: 75.5, y: 25, title: 'Headlamp and visor', body: 'A round headlamp with a small visor above it.' },
+        { x: 63.5, y: 34, title: 'Pinstriped tank', body: 'A classic teardrop tank with pinstripes and the Volt Shark wordmark.' },
+        { x: 36.5, y: 33, title: 'Long flat seat', body: 'A long seat with room for a passenger.' },
+        { x: 18, y: 29, title: 'Rear carrier', body: 'A full steel carrier for bags and boxes.' },
+        { x: 34, y: 45, title: 'Rear shocks', body: 'Spring shock absorbers at the back for broken roads.' },
+        { x: 58.5, y: 55, title: 'Battery box', body: 'The battery sits in a box low in the frame, where the engine used to be.' },
+        { x: 80.5, y: 67, title: 'Front disc brake', body: 'A disc brake on the front wheel for confident stops.' },
+      ],
+    },
+  },
 ];
 
 export async function seedBikes() {
   if (await Bike.estimatedDocumentCount()) return;
   await Bike.insertMany(SEED_BIKES);
   console.log(`Seeded ${SEED_BIKES.length} bike models`);
+}
+
+// Adds seed models that aren't in the database yet (matched by slug) and leaves existing ones untouched.
+// Used to bring a live database up to date when a new model ships with the code: npm run add-new-bikes
+export async function addMissingBikes() {
+  const existing = new Set((await Bike.find().select('slug').lean()).map((b) => b.slug));
+  const missing = SEED_BIKES.filter((b) => !existing.has(b.slug));
+  if (!missing.length) return [];
+  const last = await Bike.findOne().sort({ order: -1 }).select('order').lean();
+  let order = last?.order ?? 0;
+  await Bike.insertMany(missing.map((b) => ({ ...b, order: ++order })));
+  return missing.map((b) => b.name);
 }

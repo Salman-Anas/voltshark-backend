@@ -27,7 +27,16 @@ if (!MONGO_URI) {
   console.error('MONGO_URI is not set. Add your MongoDB Atlas connection string as a secret/environment variable and redeploy.');
   process.exit(1);
 }
-const origins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((o) => o.trim());
+// Sites allowed to call the API, comma-separated. A trailing slash is ignored, and `*` matches one part of a
+// host name, e.g. https://myapp-*-myteam.vercel.app for every Vercel preview link.
+const origins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+const originRules = origins.map((o) =>
+  o.includes('*') ? new RegExp(`^${o.split('*').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[a-z0-9-]+')}$`, 'i') : o
+);
+const isAllowedOrigin = (origin) => originRules.some((rule) => (typeof rule === 'string' ? rule === origin : rule.test(origin)));
 
 const app = express();
 // Behind Render's proxy: lets the rate limiter see each visitor's real IP.
@@ -35,7 +44,7 @@ app.set('trust proxy', 1);
 
 // The site is on a different domain (Vercel), so uploaded images must be loadable cross-origin.
 app.use(helmet({ contentSecurityPolicy: isProd ? undefined : false, crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({ origin: origins }));
+app.use(cors({ origin: (origin, done) => done(null, !origin || isAllowedOrigin(origin)) }));
 app.use('/api/admin', express.json({ limit: '300kb' }));
 app.use(express.json({ limit: '20kb' }));
 app.use(morgan(isProd ? 'combined' : 'dev'));
@@ -79,7 +88,12 @@ connectDB(MONGO_URI)
   .then(seedBikes)
   .then(ensureAdmin)
   // 0.0.0.0 so the host's proxy (Fly, Render) can reach the app.
-  .then(() => app.listen(PORT, '0.0.0.0', () => console.log(`Voltshark API listening on port ${PORT}`)))
+  .then(() =>
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`Voltshark API listening on port ${PORT}`);
+      console.log(`Accepting requests from: ${origins.join(', ')}`);
+    })
+  )
   .catch((err) => {
     console.error('Startup failed:', err.message);
     if (/querySrv|ENOTFOUND|Server selection timed out|ECONNREFUSED|IP.*whitelist/i.test(err.message)) {
